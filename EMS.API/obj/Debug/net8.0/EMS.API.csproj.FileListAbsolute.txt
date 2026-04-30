@@ -732,4 +732,5 @@ C:\Batch7_UdayKiranKomara_EM_Prj2\Batch7_UdayKiranKomara_EM_Prj2\EMS.API\obj\Deb
 C:\Batch7_UdayKiranKomara_EM_Prj2\Batch7_UdayKiranKomara_EM_Prj2\EMS.API\obj\Debug\net8.0\EMS.API.genruntimeconfig.cache
 C:\Batch7_UdayKiranKomara_EM_Prj2\Batch7_UdayKiranKomara_EM_Prj2\EMS.API\obj\Debug\net8.0\ref\EMS.API.dll
 C:\Batch7_UdayKiranKomara_EM_Prj2\Batch7_UdayKiranKomara_EM_Prj2\EMS.API\obj\Debug\net8.0\EMS.API.sourcelink.json
+C:\Batch7_UdayKiranKomara_EM_Prj2\EMS.API\obj\Debug\net8.0\EMS.API.sourcelink.json
 C:\Batch7_UdayKiranKomara_EM_Prj2\EMS.API\obj\Debug\net8.0\staticwebassets.upToDateCheck.txt
