@@ -1,5 +1,13 @@
 # Employee Management System (Mini Project 2)
 
+**[Open the live Roster demo](https://komaraudaykiran.github.io/Employee_Management_System_MP2/)** · [Full-stack .NET 8 version](https://github.com/KOMARAUDAYKIRAN/Employee_Management_System_MP2/tree/live) · [Integration and browser tests](https://github.com/KOMARAUDAYKIRAN/Employee_Management_System_MP2/actions/runs/52784797931)
+
+The free GitHub Pages demo runs in your browser. Start in Admin mode, switch to Viewer to explore read-only access, or register a local test account to save records in this browser. Use fictional data and a unique test password. Browser storage is readable on this device. Clearing site data removes local records.
+
+For server-side JWT authentication, persistent database storage, API authorization and Swagger, follow the Docker instructions on the **live** branch. The original coursework below is preserved on **main**. **Warning** — the original startup code on main deletes and recreates the configured database. Never connect it to a database containing data you need.
+
+---
+
 ##  Overview
 The **Employee Management System** is a full-stack web application developed as part of Mini Project 2. It extends the frontend dashboard into a complete enterprise-grade solution using a **.NET 8 Web API backend**, **SQL Server 2022**, and **Entity Framework Core (Code First)**.
 
