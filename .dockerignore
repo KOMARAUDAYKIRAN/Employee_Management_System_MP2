@@ -1,9 +1,0 @@
-.git
-**/bin
-**/obj
-**/.vs
-**/*.user
-**/appsettings*.json
-**/*.db*
-**/Migrations
-**/AppDbContextFactory.cs
