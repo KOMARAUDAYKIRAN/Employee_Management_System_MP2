@@ -16,5 +16,8 @@ jobs:
           docker restart api
           curl -fsS --retry 20 --retry-all-errors --retry-delay 1 http://localhost:8080/health
           python3 tests/smoke.py persisted
+      - run: |
+          npm install --no-save --ignore-scripts playwright@1.56.1
+          node tests/browser.cjs
       - if: failure()
         run: docker logs api || true
