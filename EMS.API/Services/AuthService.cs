@@ -52,6 +52,17 @@ public class AuthService
         };
     }
 
+    public async Task<AuthResponseDto> UpdateAsync(RegisterDto dto,string currentPassword)
+    {
+        var user=await _context.Users.SingleOrDefaultAsync(u=>u.Workspace==_context.Workspace);
+        if(user==null || !BCrypt.Net.BCrypt.Verify(currentPassword,user.PasswordHash))
+            return new AuthResponseDto{Message="Incorrect current password."};
+        user.Username=dto.Username;
+        user.PasswordHash=BCrypt.Net.BCrypt.HashPassword(dto.Password);
+        await _context.SaveChangesAsync();
+        return new AuthResponseDto{Success=true,Username=user.Username,Role=user.Role,Token=GenerateToken(user)};
+    }
+
     // LOGIN
     public async Task<AuthResponseDto> LoginAsync(LoginDto dto)
     {

@@ -37,6 +37,23 @@ public class AuthController : ControllerBase
         return Ok(result);
     }
 
+    public record ProfileDto(string Username,string Password,string CurrentPassword);
+    [Microsoft.AspNetCore.Authorization.Authorize(Roles="Admin")]
+    [HttpPut("profile")]
+    public async Task<IActionResult> Update(ProfileDto request)
+    {
+        var dto=new RegisterDto{Username=request.Username.Trim().ToLowerInvariant(),Password=request.Password};
+        if(!System.Text.RegularExpressions.Regex.IsMatch(dto.Username,@"^[a-z0-9_.-]{3,40}$") ||
+            dto.Password.Length<10 || System.Text.Encoding.UTF8.GetByteCount(dto.Password)>72 ||
+            !dto.Password.Any(char.IsLetter)|| !dto.Password.Any(char.IsDigit)||!dto.Password.Any(c=>!char.IsLetterOrDigit(c)))
+            return BadRequest(new {message="Check username and password requirements."});
+        try{
+            var result=await _authService.UpdateAsync(dto,request.CurrentPassword);
+            if(!result.Success) return BadRequest(result);
+            return Ok(result);
+        }catch(Microsoft.EntityFrameworkCore.DbUpdateException){return Conflict(new{message="Username unavailable."});}
+    }
+
     [HttpPost("login")]
     public async Task<IActionResult> Login(LoginDto dto)
     {

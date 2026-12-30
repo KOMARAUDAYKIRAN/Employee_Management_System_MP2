@@ -19,5 +19,8 @@ jobs:
       - run: |
           npm install --no-save --ignore-scripts playwright@1.56.1
           node tests/browser.cjs
+          sh demo/build.sh
+          python3 -m http.server 8090 -d public &
+          node tests/browser.cjs http://localhost:8090/
       - if: failure()
         run: docker logs api || true

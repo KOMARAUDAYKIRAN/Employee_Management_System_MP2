@@ -1,3 +1,5 @@
+[Open the browser demo](https://komaraudaykiran.github.io/Employee_Management_System_MP2/) · Fictional data only. GitHub Pages runs a local JavaScript adapter, with no server authentication or cross-device sync. Use a test password. To run the API follow the Docker instructions below.
+
 # Roster — Employee Management System
 
 Full-stack deployment branch for Employee Management System MP2. The original coursework is preserved on main.

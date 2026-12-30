@@ -1,15 +1,18 @@
 'use strict'
+const local=!!window.rosterLocal
+const sessionKey=local?'roster.v1.session':'session'
 const $=id=>document.getElementById(id)
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;').replaceAll("'","&#39;")
 const cash=v=>'₹'+Number(v).toLocaleString('en-IN',{maximumFractionDigits:2})
 const date=v=>new Date(v.slice(0,10)+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'})
 const colors=['#435bd7','#087963','#b75819','#8350bc','#157da0']
 const fields={firstName:'First name',lastName:'Last name',email:'Email',phone:'Phone',department:'Department',designation:'Designation',salary:'Salary (₹)',joinDate:'Join date',status:'Status'}
-let user=JSON.parse(sessionStorage.getItem('session')||'null'),page=1,serial=0,timer,delay,stats
+let user=JSON.parse(sessionStorage.getItem(sessionKey)||'null'),page=1,serial=0,timer,delay,stats
 const admin=()=>user?.role==='Admin'
 const directory=()=>location.hash==='#employees'
 function toast(message){clearTimeout(timer);$('toast').textContent=message;$('toast').hidden=false;timer=setTimeout(()=>$('toast').hidden=true,3400)}
 async function api(path,method='GET',body){
+ if(local)return window.rosterLocal(path,method,body,user)
  const headers={'Content-Type':'application/json'}
  if(user)headers.Authorization='Bearer '+user.token
  const r=await fetch('/api/'+path,{method,headers,body:body&&JSON.stringify(body)})
@@ -37,7 +40,7 @@ function submit(fn){
 }
 async function start(data,guest){
  user={token:data.token,role:data.role,username:data.username,guest}
- sessionStorage.setItem('session',JSON.stringify(user))
+ sessionStorage.setItem(sessionKey,JSON.stringify(user))
  $('modal').close();reset();location.hash='dashboard';await refresh()
 }
 async function demo(viewer){
@@ -45,14 +48,14 @@ async function demo(viewer){
  try{await start(await api('auth/demo?viewer='+viewer,'POST'),true)}catch(e){problem(e)}finally{$('switch').disabled=false}
 }
 function logout(){
- serial++;user=null;sessionStorage.removeItem('session');$('modal').close()
+ serial++;user=null;sessionStorage.removeItem(sessionKey);$('profile').hidden=true;$('modal').close()
  for(const id of ['rows','recent','metrics','bars','body','total'])$(id).replaceChildren()
  $('department').length=1;stats=null;reset();$('mode').textContent='Signed out';$('account').textContent='Sign in';$('switch').hidden=$('new').hidden=$('dashboard').hidden=$('employees').hidden=true
  $('title').textContent='Welcome to Roster';$('subtitle').textContent='Sign in or open a sample workspace.'
  auth(false)
 }
 function auth(register){
- modal(register?'Create a workspace':'Sign in',`<p>${register?'Create a private sample directory. Use fictional data only. Choose a username of 3–40 letters, digits, dots, underscores or hyphens.':'Access your saved directory. Guest changes stay in the current demo only.'}</p>
+ modal(register?'Create a workspace':'Sign in',`<p>${local?'Local demo only. Anyone with browser access can inspect these records. Use a unique test password and fictional data. ':''}${register?'Create a sample directory. Use fictional data only. Choose a username of 3–40 letters, digits, dots, underscores or hyphens.':'Access your saved directory. Guest changes stay in the current demo only.'}</p>
  <form><label>Username<input required autocomplete="username" name="username" maxlength="40"></label>
  <label>Password<input required name="password" type="password" autocomplete="${register?'new':'current'}-password"></label>
  ${register?'<small>10–72 bytes with a letter, number and symbol.</small><label>Confirm password<input type="password" name="confirm" autocomplete="new-password" required></label>':''}
@@ -106,8 +109,9 @@ async function refresh(){
  if(!user)return
  let seq=++serial
  $('problem').hidden=true
- $('mode').textContent=(user.guest?'Demo · '+user.role+' · Temporary sample data':user.username+' · Private sample workspace')+' · Use fictional data only'
+ $('mode').textContent=(local?'Browser demo · This device only · ':'')+(user.guest?'Demo · '+user.role+' · Temporary sample data':user.username+(local?' · Local account':' · Private sample workspace'))+' · Use fictional data only'
  $('account').textContent=user.guest?'Sign in / Register':'Sign out'
+ $('profile').hidden=user.guest
  $('switch').hidden=!user.guest;$('switch').textContent=admin()?'Try Viewer':'Try Admin'
  $('new').hidden=!admin()
  $('title').textContent=directory()?'Employees':'Team overview'
@@ -162,3 +166,17 @@ for(const id of ['sort','status','department','size'])$(id).onchange=()=>{page=1
 $('search').oninput=()=>{page=1;clearTimeout(delay);delay=setTimeout(()=>{if(user&&directory())list()},240)}
 window.onhashchange=refresh
 if(user)refresh();else demo(false)
+
+$('profile').onclick=()=>{
+ modal('Account settings',`<form><label>Username<input name="username" autocomplete="username" value="${esc(user.username)}" required maxlength="40"></label>
+ <label>Current password<input name="currentPassword" type="password" autocomplete="current-password" required></label>
+ <label>New password<input name="password" type="password" autocomplete="new-password" required minlength="10"></label>
+ <small>At least 10 characters with a letter, number and symbol.</small>
+ <label>Confirm password<input name="confirm" type="password" autocomplete="new-password" required></label>
+ <div class="controls"><button type="submit" class="primary">Update account</button></div></form>`)
+ submit(async({username,password,currentPassword,confirm})=>{
+  if(password!==confirm)throw Error('Passwords do not match.')
+  await start(await api('auth/profile','PUT',{username,password,currentPassword}),false)
+  toast('Account updated')
+ })
+}

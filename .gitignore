@@ -4,3 +4,4 @@ obj/
 data/
 *.user
 .env
+public/
