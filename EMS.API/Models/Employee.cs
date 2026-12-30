@@ -5,6 +5,7 @@ namespace EMS.API.Models;
 public class Employee
 {
     public int Id { get; set; }
+    public string Workspace {get;set;} = Guid.NewGuid().ToString("N");
 
     [Required]
     public string FirstName { get; set; } = string.Empty;

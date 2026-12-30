@@ -38,10 +38,11 @@ public class AuthService
         {
             Username = dto.Username,
             PasswordHash = BCrypt.Net.BCrypt.HashPassword(dto.Password),
-            Role = dto.Role ?? "Viewer"
+            Role = "Admin", CreatedAt = DateTime.UtcNow
         };
 
         _context.Users.Add(user);
+        _context.Employees.AddRange(Sample.Team(user.Workspace));
         await _context.SaveChangesAsync();
 
         return new AuthResponseDto
@@ -77,6 +78,15 @@ public class AuthService
         };
     }
 
+    public async Task<AuthResponseDto> Demo(bool viewer)
+    {
+        var user = new AppUser {Username="Guest",Role=viewer?"Viewer":"Admin",Workspace="demo-"+Guid.NewGuid().ToString("N")};
+        var cutoff=DateTime.UtcNow.AddHours(-9);
+        await _context.Employees.IgnoreQueryFilters().Where(e=>e.Workspace.StartsWith("demo-") && e.CreatedAt<cutoff).ExecuteDeleteAsync();
+        _context.Employees.AddRange(Sample.Team(user.Workspace));
+        await _context.SaveChangesAsync();
+        return new AuthResponseDto{Success=true,Username=user.Username,Role=user.Role,Token=GenerateToken(user)};
+    }
     // JWT TOKEN
     private string GenerateToken(AppUser user)
     {
@@ -84,7 +94,8 @@ public class AuthService
         {
             new Claim(ClaimTypes.NameIdentifier, user.Id.ToString()),
             new Claim(ClaimTypes.Name, user.Username),
-            new Claim(ClaimTypes.Role, user.Role)
+            new Claim(ClaimTypes.Role, user.Role),
+            new Claim("workspace",user.Workspace)
         };
 
         var key = new SymmetricSecurityKey(

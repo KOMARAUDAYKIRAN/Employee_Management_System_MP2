@@ -1,15 +1,28 @@
-﻿namespace EMS.API.DTOs;
+using System.ComponentModel.DataAnnotations;
+namespace EMS.API.DTOs;
 
 public class EmployeeRequestDto
 {
+    [Required, MaxLength(120)]
     public string FirstName { get; set; } = string.Empty;
+    [Required, MaxLength(120)]
     public string LastName { get; set; } = string.Empty;
+    [Required, MaxLength(120)]
+    [EmailAddress]
     public string Email { get; set; } = string.Empty;
+    [Required, MaxLength(120)]
+    [RegularExpression(@"[0-9]{10}")]
     public string Phone { get; set; } = string.Empty;
+    [Required, MaxLength(120)]
     public string Department { get; set; } = string.Empty;
+    [Required, MaxLength(120)]
     public string Designation { get; set; } = string.Empty;
+    [Range(0.01, 999999999)]
     public decimal Salary { get; set; }
+    [Range(typeof(DateTime),"1900-01-01","2100-12-31")]
     public DateTime JoinDate { get; set; }
+    [Required, MaxLength(120)]
+    [RegularExpression("^(Active|Inactive)$")]
     public string Status { get; set; } = string.Empty;
 }
 
@@ -17,6 +30,9 @@ public class EmployeeResponseDto
 {
     public int Id { get; set; }
 
+    public string Phone {get;set;} = "";
+    public string FirstName {get;set;} = "";
+    public string LastName {get;set;} = "";
     public string FullName { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
     public string Department { get; set; } = string.Empty;

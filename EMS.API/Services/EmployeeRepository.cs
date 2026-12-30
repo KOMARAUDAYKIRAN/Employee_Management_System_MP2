@@ -1,4 +1,4 @@
-﻿using EMS.API.Data;
+using EMS.API.Data;
 using EMS.API.Models;
 using Microsoft.EntityFrameworkCore;
 
@@ -20,11 +20,12 @@ public class EmployeeRepository : IEmployeeRepository
 
     public async Task<Employee?> GetByIdAsync(int id)
     {
-        return await _context.Employees.FindAsync(id);
+        return await _context.Employees.SingleOrDefaultAsync(e=>e.Id==id);
     }
 
     public async Task AddAsync(Employee employee)
     {
+        employee.Workspace = _context.Workspace;
         await _context.Employees.AddAsync(employee);
         await _context.SaveChangesAsync();
     }

@@ -1,4 +1,6 @@
-﻿using EMS.API.DTOs;
+using EMS.API.Data;
+using Microsoft.EntityFrameworkCore;
+using EMS.API.DTOs;
 using EMS.API.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -10,11 +12,12 @@ namespace EMS.API.Controllers;
 [Authorize] // All endpoints require login
 public class EmployeesController : ControllerBase
 {
+    private readonly AppDbContext _db;
     private readonly EmployeeService _service;
 
-    public EmployeesController(EmployeeService service)
+    public EmployeesController(EmployeeService service, AppDbContext db)
     {
-        _service = service;
+        _db=db; _service = service;
     }
 
     // GET ALL (Pagination + Filter + Search + Sort)
@@ -42,7 +45,9 @@ public class EmployeesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Create(EmployeeRequestDto dto)
     {
-        var success = await _service.CreateAsync(dto);
+        Normalize(dto);
+        bool success;
+        try {success=await _service.CreateAsync(dto);} catch(DbUpdateException){success=false;}
 
         if (!success)
             return Conflict(new { message = "Email already exists" });
@@ -55,10 +60,13 @@ public class EmployeesController : ControllerBase
     [Authorize(Roles = "Admin")]
     public async Task<IActionResult> Update(int id, EmployeeRequestDto dto)
     {
-        var success = await _service.UpdateAsync(id, dto);
+        Normalize(dto);
+        if(!await _db.Employees.AnyAsync(e=>e.Id==id))return NotFound();
+        bool success;
+        try {success=await _service.UpdateAsync(id,dto);} catch(DbUpdateException){success=false;}
 
         if (!success)
-            return NotFound(new { message = "Employee not found or email conflict" });
+            return Conflict(new { message = "Email already exists" });
 
         return Ok(new { message = "Employee updated successfully" });
     }
@@ -84,28 +92,23 @@ public class EmployeesController : ControllerBase
         return Ok(data);
     }
 
-    // PRIVATE DASHBOARD LOGIC
+    static void Normalize(EmployeeRequestDto dto){
+        dto.Email=dto.Email.Trim().ToLowerInvariant();
+        dto.FirstName=dto.FirstName.Trim();dto.LastName=dto.LastName.Trim();
+        dto.Department=dto.Department.Trim();dto.Designation=dto.Designation.Trim();
+        dto.Salary=Math.Round(dto.Salary,2);
+    }
     private async Task<DashboardDto> BuildDashboardAsync()
     {
-        var all = await _service.GetAllAsync(new EmployeeQueryParams { Page = 1, PageSize = 1000 });
-
-        var employees = all.Data;
-
-        return new DashboardDto
-        {
-            Total = all.TotalCount,
-            Active = employees.Count(e => e.Status == "Active"),
-            Inactive = employees.Count(e => e.Status == "Inactive"),
-            Departments = employees.Select(e => e.Department).Distinct().Count(),
-
-            DepartmentBreakdown = employees
-                .GroupBy(e => e.Department)
-                .ToDictionary(g => g.Key, g => g.Count()),
-
-            RecentEmployees = employees
-                .OrderByDescending(e => e.Id)
-                .Take(5)
-                .ToList()
+        var totals=await _db.Employees.GroupBy(e=>e.Department)
+            .Select(g=>new {Name=g.Key,Count=g.Count(),Active=g.Count(x=>x.Status=="Active")}).ToListAsync();
+        var recent=await _db.Employees.OrderByDescending(e=>e.Id).Take(5).ToListAsync();
+        return new DashboardDto{
+            Total=totals.Sum(g=>g.Count),Active=totals.Sum(g=>g.Active),Inactive=totals.Sum(g=>g.Count-g.Active),
+            Departments=totals.Count,DepartmentBreakdown=totals.ToDictionary(g=>g.Name,g=>g.Count),
+            RecentEmployees=recent.Select(e=>new EmployeeResponseDto{Id=e.Id,FullName=e.FirstName+" "+e.LastName,
+              FirstName=e.FirstName,LastName=e.LastName,Email=e.Email,Phone=e.Phone,Department=e.Department,
+              Designation=e.Designation,Salary=e.Salary,JoinDate=e.JoinDate,Status=e.Status}).ToList()
         };
     }
 }

@@ -1,0 +1,20 @@
+name: Directory integration
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t directory .
+      - run: |
+          docker run -d --name api -v directory-data:/data -p 8080:8080 directory
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8080/health
+          python3 tests/smoke.py
+          docker restart api
+          curl -fsS --retry 20 --retry-connrefused --retry-delay 1 http://localhost:8080/health
+          python3 tests/smoke.py persisted
+      - if: failure()
+        run: docker logs api || true

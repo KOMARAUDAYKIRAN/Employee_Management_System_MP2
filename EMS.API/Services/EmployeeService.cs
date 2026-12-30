@@ -1,4 +1,4 @@
-﻿using EMS.API.DTOs;
+using EMS.API.DTOs;
 using EMS.API.Models;
 using EMS.API.Repositories;
 using Microsoft.EntityFrameworkCore;
@@ -17,6 +17,8 @@ public class EmployeeService
     public async Task<PagedResult<EmployeeResponseDto>> GetAllAsync(EmployeeQueryParams query)
     {
         var q = _repo.GetQueryable();
+        query.PageSize = Math.Clamp(query.PageSize,1,100);
+        query.Page = Math.Clamp(query.Page,1,1000000);
 
         // SEARCH
         if (!string.IsNullOrEmpty(query.Search))
@@ -35,7 +37,7 @@ public class EmployeeService
             q = q.Where(e => e.Status == query.Status);
 
         // SORT
-        q = query.SortBy switch
+        var ordered = query.SortBy switch
         {
             "salary" => query.SortDir == "asc"
                 ? q.OrderBy(e => e.Salary)
@@ -52,13 +54,13 @@ public class EmployeeService
 
         var total = await q.CountAsync();
 
-        var data = await q
+        var data = await ordered.ThenBy(e=>e.Id)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
             .Select(e => new EmployeeResponseDto
             {
                 Id = e.Id,
-                FullName = e.FirstName + " " + e.LastName,
+                FirstName=e.FirstName, LastName=e.LastName, Phone=e.Phone, FullName = e.FirstName + " " + e.LastName,
                 Email = e.Email,
                 Department = e.Department,
                 Designation = e.Designation,
@@ -88,7 +90,7 @@ public class EmployeeService
         return new EmployeeResponseDto
         {
             Id = e.Id,
-            FullName = e.FirstName + " " + e.LastName,
+            FirstName=e.FirstName, LastName=e.LastName, Phone=e.Phone, FullName = e.FirstName + " " + e.LastName,
             Email = e.Email,
             Department = e.Department,
             Designation = e.Designation,

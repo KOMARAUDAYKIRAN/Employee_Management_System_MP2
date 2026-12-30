@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using EMS.API.Data;
 using EMS.API.Services;
 using EMS.API.Repositories;
@@ -9,16 +10,26 @@ using System.Text;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// ================= DB =================
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(
-        builder.Configuration.GetConnectionString("DefaultConnection"),
-        sql => sql.EnableRetryOnFailure()
-    ));
 
-// ================= JWT =================
-var key = builder.Configuration["Jwt:Key"];
-
+var dir=Environment.GetEnvironmentVariable("EMS_DATA") ?? "data";
+Directory.CreateDirectory(dir);
+var sql=Environment.GetEnvironmentVariable("EMS_SQLSERVER");
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddDbContext<AppDbContext>(o=>{
+    if(string.IsNullOrEmpty(sql)) o.UseSqlite($"Data Source={Path.Combine(dir,"directory.db")}");
+    else o.UseSqlServer(sql);
+});
+var keyFile=Path.Combine(dir,"jwt.key");
+if(!File.Exists(keyFile)) File.WriteAllText(keyFile,Convert.ToBase64String(System.Security.Cryptography.RandomNumberGenerator.GetBytes(64)));
+var key=File.ReadAllText(keyFile);
+builder.Configuration["Jwt:Key"]=key;
+builder.Configuration["Jwt:Audience"]="directory";
+builder.Configuration["Jwt:Issuer"]="ems";
+builder.Configuration["Jwt:ExpiryHours"]="8";
+builder.Services.AddRateLimiter(o=>{
+    o.RejectionStatusCode=429;
+    o.AddFixedWindowLimiter("auth", opt=>{opt.PermitLimit=90;opt.Window=TimeSpan.FromMinutes(1);});
+});
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 .AddJwtBearer(options =>
 {
@@ -77,37 +88,20 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// ================= CORS =================
-builder.Services.AddCors(options =>
-{
-    options.AddPolicy("AllowFrontend",
-        policy =>
-        {
-            policy.WithOrigins("http://127.0.0.1:5500")
-                  .AllowAnyHeader()
-                  .AllowAnyMethod();
-        });
-});
 
-//  VERY IMPORTANT LINE (THIS FIXES YOUR ERROR)
-var app = builder.Build();
-using (var scope = app.Services.CreateScope())
-{
-    var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-    db.Database.EnsureDeleted();   
-    db.Database.EnsureCreated();   
+var app=builder.Build();
+using(var scope=app.Services.CreateScope()){
+    var db=scope.ServiceProvider.GetRequiredService<AppDbContext>();
+    db.Database.EnsureCreated();
 }
-
-// ================= MIDDLEWARE =================
+app.UseDefaultFiles();
+app.UseStaticFiles();
 app.UseSwagger();
 app.UseSwaggerUI();
-
-app.UseCors("AllowFrontend");
-
+app.UseRouting();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
-
+app.MapGet("/health",()=>Results.Ok(new {status="ok"}));
 app.MapControllers();
-
 app.Run();
